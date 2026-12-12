@@ -1,0 +1,53 @@
+name: check
+
+# The first three items of "How it is checked" in docs/requirement.md. The schedule of faults and
+# the questions to the agent are kept outside this repository and do not run here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: given files, checks, models
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The given files are unchanged
+        if: github.event_name == 'pull_request'
+        run: scripts/check-given.sh "origin/${{ github.base_ref }}"
+      - name: Formatting, lints, unit tests, the feature check, the dashboards
+        run: scripts/lab.sh check
+      - name: Every model, every configuration
+        run: scripts/lab.sh model
+
+  lab:
+    name: the lab from a clean clone
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start the lab
+        run: scripts/lab.sh up
+      - name: Every test, with those that need the lab
+        run: scripts/lab.sh test
+      # A delivery comes from a fork and must pass --strict. The starting repository has no
+      # process of a participant and cannot.
+      - name: Every Prometheus query of the dashboards returns a series
+        run: scripts/lab.sh check-dashboard ${{ github.event.pull_request.head.repo.fork && '--strict' || '' }}
+      - name: The state of the lab, after a failure
+        if: failure()
+        run: |
+          scripts/lab.sh ps || true
+          docker compose -p lease-lab logs --no-color --tail 100 || true

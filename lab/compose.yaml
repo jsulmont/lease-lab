@@ -1,0 +1,253 @@
+name: lease-lab
+
+# The given part of the lab. Your services go in compose.participant.yaml, which scripts/lab.sh
+# merges with this file. Every port is published on 127.0.0.1 only.
+
+x-lab-service: &lab-service
+  image: lease-lab:local
+  volumes:
+    - ../var/log:/var/log/lab
+  restart: unless-stopped
+  stop_grace_period: 2s
+
+x-lab-env: &lab-env
+  RUST_LOG: info
+  LAB_LOG_DIR: /var/log/lab
+
+services:
+  # The worked example: a counter, and the sink it reports to. docs/worked-example.md
+  example-counter:
+    <<: *lab-service
+    command: ["example-counter"]
+    environment:
+      <<: *lab-env
+      LAB_ADDR: 0.0.0.0:9100
+      LAB_SINK_URL: http://example-sink:9101
+    ports:
+      - "127.0.0.1:9100:9100"
+    depends_on:
+      - example-sink
+
+  example-sink:
+    <<: *lab-service
+    command: ["receiver-untagged"]
+    environment:
+      <<: *lab-env
+      LAB_NAME: example-sink
+      LAB_ADDR: 0.0.0.0:9101
+      LAB_WRITERS: example-counter
+    ports:
+      - "127.0.0.1:9101:9101"
+
+  # The given processes of the exercise. docs/requirement.md
+  receiver-check:
+    <<: *lab-service
+    command: ["receiver-check"]
+    environment:
+      <<: *lab-env
+      LAB_ADDR: 0.0.0.0:9201
+      LAB_WRITERS: worker-a,worker-b
+    ports:
+      - "127.0.0.1:9201:9201"
+
+  receiver-untagged:
+    <<: *lab-service
+    command: ["receiver-untagged"]
+    environment:
+      <<: *lab-env
+      LAB_ADDR: 0.0.0.0:9202
+      LAB_WRITERS: worker-a,worker-b
+    ports:
+      - "127.0.0.1:9202:9202"
+
+  load:
+    <<: *lab-service
+    command: ["load"]
+    environment:
+      <<: *lab-env
+      LAB_ADDR: 0.0.0.0:9203
+      LAB_LOAD_RATE: "5"
+    ports:
+      - "127.0.0.1:9203:9203"
+
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      # The directory, not the files: an editor replaces a file, and a mounted file would stay
+      # the old one.
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.6.23
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.6.11
+    command: ["-config.file=/etc/promtail/promtail.yml"]
+    volumes:
+      - ./promtail/promtail.yml:/etc/promtail/promtail.yml:ro
+      - ../var/log:/var/log/lab:ro
+      - promtail-data:/positions
+    networks:
+      - default
+      - docker-api
+    depends_on:
+      - loki
+      - docker-socket-proxy
+    restart: unless-stopped
+
+  # Promtail finds the containers of the lab and reads their output through the Docker API. The
+  # Docker socket is the right to do anything as root on this machine, and a read-only mount of
+  # it restricts nothing. So promtail gets this proxy, which passes reads of containers and
+  # networks and refuses every write, on a network that no other service joins.
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    environment:
+      CONTAINERS: "1"
+      NETWORKS: "1"
+      POST: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+    restart: unless-stopped
+
+  renderer:
+    image: grafana/grafana-image-renderer:v5.12.14
+    environment:
+      AUTH_TOKEN: lab-renderer-token
+      ENABLE_METRICS: "true"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.8
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_RENDERING_SERVER_URL: http://renderer:8081/render
+      GF_RENDERING_CALLBACK_URL: http://grafana:3000/
+      GF_RENDERING_RENDERER_TOKEN: lab-renderer-token
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/lab.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+      - renderer
+    restart: unless-stopped
+
+  mcp-grafana:
+    image: grafana/mcp-grafana:2.7.0
+    profiles: ["mcp"]
+    command:
+      - "-t"
+      - "streamable-http"
+      - "--address"
+      - "0.0.0.0:8000"
+      - "--disable-write"
+    environment:
+      GRAFANA_URL: http://grafana:3000
+      GRAFANA_SERVICE_ACCOUNT_TOKEN: ${GRAFANA_SERVICE_ACCOUNT_TOKEN:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      - grafana
+    restart: unless-stopped
+
+  # The optional dependencies: scripts/lab.sh up --with kafka,postgres,nats
+  # Inside the lab network: redpanda:9092, postgres:5432, nats:4222.
+  # From the host: 127.0.0.1:19092, 127.0.0.1:15432, 127.0.0.1:4222.
+  redpanda:
+    image: redpandadata/redpanda:v26.3.2
+    profiles: ["kafka"]
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 1G
+      - --reserve-memory
+      - 0M
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://127.0.0.1:19092
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    ports:
+      - "127.0.0.1:19092:19092"
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"]
+      interval: 2s
+      timeout: 10s
+      retries: 30
+
+  postgres:
+    image: postgres:17-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: lab
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:15432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "lab", "-d", "lab"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  nats:
+    image: nats:2.11-alpine
+    profiles: ["nats"]
+    # JetStream, the part of NATS that stores, with its data in a volume.
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - nats-data:/data
+    ports:
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8222/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+networks:
+  docker-api:
+    internal: true
+
+volumes:
+  prometheus-data:
+  loki-data:
+  promtail-data:
+  grafana-data:
+  redpanda-data:
+  postgres-data:
+  nats-data:

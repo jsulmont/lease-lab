@@ -1,0 +1,9 @@
+/target
+/var/log/*.log
+/var/log/*.log.*
+/var/fault/
+/model/.tools/
+/lab/.env
+/.mcp.json
+__pycache__/
+.DS_Store

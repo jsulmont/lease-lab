@@ -1,0 +1,46 @@
+# The given files. A line is a file or a directory with everything in it.
+# scripts/check-given.sh <merge-base> fails when one of them changed.
+# docs/requirement.md lists the files that are yours.
+AGENTS.md
+CLAUDE.md
+README.md
+.claude/settings.json
+.github/pull_request_template.md
+.github/workflows/
+.dockerignore
+.gitattributes
+Dockerfile
+LICENSE
+rust-toolchain.toml
+given-files.txt
+docs/requirement.md
+docs/worked-example.md
+docs/adrs/0000-template.md
+docs/adrs/0001-no-dependency.md
+lab/compose.yaml
+lab/prometheus/prometheus.yml
+lab/loki/
+lab/promtail/
+lab/grafana/provisioning/
+lab/grafana/dashboards/lab.json
+model/README.md
+model/run.sh
+model/Counter/
+scripts/
+src/bin/example-counter.rs
+src/bin/load.rs
+src/bin/receiver-check.rs
+src/bin/receiver-untagged.rs
+src/config.rs
+src/fence.rs
+src/hold.rs
+src/http.rs
+src/logfile.rs
+src/mcp.rs
+src/metrics.rs
+src/peer.rs
+src/store.rs
+tests/given_processes.rs
+tests/helpers.rs
+tests/support/
+tests/worked_example.rs

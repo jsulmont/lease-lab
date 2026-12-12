@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 2s
+  evaluation_interval: 2s
+
+scrape_configs:
+  # The given processes.
+  - job_name: lab
+    static_configs:
+      - targets:
+          - example-counter:9100
+          - example-sink:9101
+          - receiver-check:9201
+          - receiver-untagged:9202
+          - load:9203
+
+  # Your processes: list them in participant.yml, beside this file.
+  - job_name: participant
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/participant.yml
+        refresh_interval: 5s

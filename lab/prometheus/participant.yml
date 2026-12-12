@@ -1,0 +1,9 @@
+# Your scrape targets. Prometheus reads this file again within 5 s of a change; no restart.
+# Replace the empty list by:
+#
+# - targets:
+#     - lease:9301
+#     - worker-a:9311
+#     - worker-b:9312
+
+[]

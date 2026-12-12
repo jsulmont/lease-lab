@@ -1,0 +1,45 @@
+# Your services. scripts/lab.sh merges this file with lab/compose.yaml.
+#
+# The names and the ports are fixed: docs/requirement.md, "What you build". The image holds every
+# binary of this package, so a service is the image with the name of its binary as the command.
+# The receivers know a worker by its service name, so keep `worker-a` and `worker-b`.
+#
+# To use the form below, uncomment it and delete the last line of this file: a file has one
+# `services` key.
+#
+# services:
+#   lease:
+#     image: lease-lab:local
+#     command: ["lease"]
+#     environment:
+#       RUST_LOG: info
+#       LAB_ADDR: 0.0.0.0:9301
+#     ports:
+#       - "127.0.0.1:9301:9301"
+#     restart: unless-stopped
+#     stop_grace_period: 2s
+#
+#   worker-a:
+#     image: lease-lab:local
+#     command: ["worker"]
+#     environment:
+#       RUST_LOG: info
+#       LAB_ADDR: 0.0.0.0:9311
+#     ports:
+#       - "127.0.0.1:9311:9311"
+#     restart: unless-stopped
+#     stop_grace_period: 2s
+#
+#   worker-b:
+#     image: lease-lab:local
+#     command: ["worker"]
+#     environment:
+#       RUST_LOG: info
+#       LAB_ADDR: 0.0.0.0:9312
+#     ports:
+#       - "127.0.0.1:9312:9312"
+#     restart: unless-stopped
+#     stop_grace_period: 2s
+
+# Delete this line when you uncomment the form.
+services: {}

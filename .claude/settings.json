@@ -1,0 +1,18 @@
+{
+  "enableAllProjectMcpServers": true,
+  "permissions": {
+    "allow": [
+      "Bash(scripts/lab.sh:*)",
+      "Bash(scripts/check.sh:*)",
+      "Bash(scripts/generate-dashboard.py:*)",
+      "Bash(model/run.sh:*)",
+      "Bash(cargo:*)"
+    ],
+    "ask": [
+      "Bash(scripts/lab.sh reset:*)"
+    ],
+    "deny": [
+      "Read(**/.env)"
+    ]
+  }
+}

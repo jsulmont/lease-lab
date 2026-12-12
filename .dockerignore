@@ -1,0 +1,7 @@
+target
+.git
+.gitignore
+var/log
+model/.tools
+.mcp.json
+lab/.env

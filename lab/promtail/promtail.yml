@@ -1,0 +1,39 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+# In a volume: a new container continues where the last one stopped. One that begins at the start
+# of a witness file sends every line again, and Loki then holds it twice, the second time with
+# the time of the reading. scripts/lab.sh reset deletes the volume with the witness files.
+positions:
+  filename: /positions/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  # The witness files of the given processes: {job="witness"}
+  - job_name: witness
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: witness
+          __path__: /var/log/lab/*.log
+
+  # What every process of the lab prints, yours included: {job="output", service="worker-a"}
+  - job_name: output
+    docker_sd_configs:
+      - host: tcp://docker-socket-proxy:2375
+        refresh_interval: 5s
+        filters:
+          - name: label
+            values: ["com.docker.compose.project=lease-lab"]
+    relabel_configs:
+      - source_labels: [__meta_docker_container_label_com_docker_compose_service]
+        target_label: service
+      # Not the tools that carry the logs themselves.
+      - source_labels: [service]
+        regex: prometheus|loki|promtail|docker-socket-proxy|grafana|renderer|mcp-grafana
+        action: drop
+      - target_label: job
+        replacement: output

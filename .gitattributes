@@ -1,0 +1,2 @@
+# Shell scripts with CRLF line ends do not run. Git for Windows converts to CRLF by default.
+* text=auto eol=lf
