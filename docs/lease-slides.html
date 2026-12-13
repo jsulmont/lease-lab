@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leased single writer: four situations</title>
+<meta name="description" content="A slideshow of four situations of a leased single writer, drawn like RaftScope: a lease service, two workers and two receivers as nodes, messages as moving dots, and each lease as a draining ring coloured by its fencing token. Each slide plays a scripted run that can be paused, replayed and scrubbed: a normal run and takeover, a pause before the look, a pause between the look and the write, and the lab's hold and release.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1724);--ink:light-dark(#10223a,#e7edf4);--mute:light-dark(#5b6b7e,#9db0c4);--rule:light-dark(#d5dee8,#28394d);--soft:light-dark(#f3f6f9,#122133);--hot:light-dark(#c62f1c,#ff7262);--dead:light-dark(#a3adb8,#4a5868);--acc:#fc8d62}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,2.6vw,32px) max(4vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+h1,h2{line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}
+button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--rule)}
+header h1{font-size:clamp(30px,4vw,44px)}
+header p{margin:8px 0 0;color:var(--mute);max-width:70ch}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-top:18px}
+.tabs button{flex:none;border-color:var(--rule)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header class="band"><div class="wrap">
+<h1>Leased single writer, in four situations</h1>
+<p>Each slide plays one scripted run of the lab. A colour is a fencing token: the lease service hands it out, a worker carries it, a write shows it. A ring is time left on a lease.</p>
+<div class="tabs" role="tablist" aria-label="Situations">
+<button role="tab" id="t0" aria-selected="true">1 · Normal run and takeover</button>
+<button role="tab" id="t1" aria-selected="false">2 · Pause before the look</button>
+<button role="tab" id="t2" aria-selected="false">3 · Pause between look and write</button>
+<button role="tab" id="t3" aria-selected="false">4 · Hold and release</button>
+</div>
+</div></header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+article h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:12px}
+article p{margin:0 0 12px;max-width:62ch}
+article .watch{color:var(--mute)}
+.nav{display:flex;gap:8px;margin-top:16px}
+.stage{background:var(--soft);border-radius:14px;padding:clamp(6px,1.4vw,16px)}
+#scene{display:block;width:100%;height:auto}
+#scene text{fill:var(--ink);font-family:inherit}
+#scene .name{font-weight:700;font-size:20px}
+#scene .big{font-weight:700;font-size:19px}
+#scene .small{font-size:16px;fill:var(--mute)}
+#scene .lbl{font-size:16px;font-weight:700}
+#scene .ml{font-size:15px;font-weight:700}
+#scene .cmd{font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:var(--mute)}
+#scene .th{font-size:14px;fill:var(--mute)}
+#scene .tb{font-size:15px;font-variant-numeric:tabular-nums}
+#scene .b{font-weight:700}
+#scene .hot{fill:var(--hot)}
+#scene .track{fill:none;stroke:var(--rule);stroke-width:6}
+#scene .arc{fill:none;stroke-width:6;stroke-linecap:round}
+#scene .node{stroke:var(--ink);stroke-width:2}
+#scene .box{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+#scene .guide{stroke:var(--rule);stroke-width:2;stroke-dasharray:3 7}
+#scene .dot{stroke:var(--ink);stroke-width:1.5}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.bar input{flex:1 1 180px;min-height:44px;accent-color:var(--ink)}
+#tl{font-variant-numeric:tabular-nums;min-width:4.2em;color:var(--mute)}
+.spd{display:flex;align-items:center}
+.spd span{color:var(--mute);font-size:14px;margin-right:8px}
+.spd button{border-radius:0;margin-left:-1.5px}
+.spd button:nth-of-type(1){border-radius:8px 0 0 8px;margin-left:0}
+.spd button:last-child{border-radius:0 8px 8px 0}
+.spd button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.story{margin-top:14px;min-height:7.5em}
+#nw{margin:0;font-size:clamp(17px,1.8vw,20px);line-height:1.35}
+#nw.hot::before,#pv .hot::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--hot);margin-right:.5em;vertical-align:.06em}
+.story time{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;margin-right:10px}
+#pv{list-style:none;margin:8px 0 0;padding:0;font-size:14px;color:var(--mute)}
+#pv li{margin-top:3px}
+</style>
+<main class="band"><div class="wrap grid">
+<div>
+<article id="a0">
+<h2>Normal run and takeover</h2>
+<p>worker-a holds the lease under token 1. It renews every second, and each renewal refills the ring of the lease service. For each record it looks at its lease, then writes its token, the record and the running total to both receivers. worker-b asks for the lease and is told no.</p>
+<p>Then worker-a is killed. Its renewals stop, its lease runs out at the lease service, and worker-b gets token 2. No write is late, so nothing is refused.</p>
+<p class="watch">Watch the colours. A token reaches a worker only through the lease service.</p>
+</article>
+<article id="a1" hidden>
+<h2>Pause before the look</h2>
+<p>worker-a is paused while it waits for the next record, before it looks at its lease. Its ring keeps draining, because its clock keeps running. The lease expires and worker-b takes over with token 2.</p>
+<p>When worker-a resumes, its first step is the look. By its own clock the lease has expired, so it writes nothing and asks again. When the pause falls before the look, the look is enough.</p>
+<p class="watch">Watch worker-a's ring: it is empty when worker-a resumes.</p>
+</article>
+<article id="a2" hidden>
+<h2>Pause between look and write</h2>
+<p>This time worker-a has looked, found its lease valid, and is paused before its write. Its lease expires and worker-b takes over with token 2.</p>
+<p>worker-a resumes and completes the write it had begun, under token 1. No worker can exclude this: a pause of any length fits between the look and the write. So the check moves to the resource.</p>
+<p>receiver-check refuses the write, because token 1 is lower than 2, which it has accepted. receiver-untagged cannot refuse, and under the toy's key its reader goes back. What to write there, and under which key, is stage 2.</p>
+<p class="watch">Watch for the late dot in token 1's colour, after worker-b's dots in token 2's.</p>
+</article>
+<article id="a3" hidden>
+<h2>Hold and release</h2>
+<p>A pause produces the late write only when it falls between the look and the write. The lab's <code>fault hold</code> produces it on purpose: both receivers hold the writes of worker-a until a release.</p>
+<p>worker-a's write of record 3 is held. worker-a is then paused, its lease expires, and worker-b takes over and writes. <code>fault release</code> decides the held write now, after worker-b's writes: receiver-check refuses it, and the reader of receiver-untagged goes back.</p>
+<p class="watch">Watch the dot parked beside each receiver.</p>
+</article>
+<div class="nav"><button id="pv-s">Previous</button><button id="nx-s">Next</button></div>
+</div>
+<div>
+<div class="stage">
+<svg id="scene" viewBox="0 0 960 540" role="img" aria-label="The lease service at the top, worker-a and worker-b on either side, receiver-check and receiver-untagged at the bottom, with the entries of receiver-untagged listed under it. Dots are messages in flight; rings are time left on a lease; colours are fencing tokens.">
+<g id="guides"></g>
+<g id="msgs"></g>
+<g id="n-lease"><text class="name" y="-68" text-anchor="middle">lease</text><circle class="track" r="57"/><path id="l-arc" class="arc"/><circle id="l-fill" class="node" r="50"/><text id="l-t1" class="big" y="0" text-anchor="middle"></text><text id="l-t2" class="small" y="20" text-anchor="middle"></text></g>
+<g id="n-worker-a"><circle class="track" r="53"/><path id="a-arc" class="arc"/><circle id="a-fill" class="node" r="46"/><text id="a-t1" class="big" y="7" text-anchor="middle"></text><g id="a-pz"><circle r="14" style="fill:var(--ink)"/><rect x="-5.5" y="-6" width="4" height="12" style="fill:var(--bg)"/><rect x="1.5" y="-6" width="4" height="12" style="fill:var(--bg)"/></g><text class="name" y="78" text-anchor="middle">worker-a</text><text id="a-st" class="small" y="99" text-anchor="middle"></text></g>
+<g id="n-worker-b"><circle class="track" r="53"/><path id="b-arc" class="arc"/><circle id="b-fill" class="node" r="46"/><text id="b-t1" class="big" y="7" text-anchor="middle"></text><g id="b-pz"><circle r="14" style="fill:var(--ink)"/><rect x="-5.5" y="-6" width="4" height="12" style="fill:var(--bg)"/><rect x="1.5" y="-6" width="4" height="12" style="fill:var(--bg)"/></g><text class="name" y="78" text-anchor="middle">worker-b</text><text id="b-st" class="small" y="99" text-anchor="middle"></text></g>
+<g id="n-rc"><text class="name" y="-48" text-anchor="middle">receiver-check</text><rect class="box" x="-110" y="-35" width="220" height="70" rx="10"/><circle id="c-sw" class="node" cx="-84" r="11"/><text class="small" x="-62" y="-7">last accepted</text><text id="c-t2" class="big" x="-62" y="19"></text></g>
+<g id="n-ru"><text class="name" y="-48" text-anchor="middle">receiver-untagged</text><rect class="box" x="-110" y="-35" width="220" height="70" rx="10"/><text class="small" x="-88" y="-7">a reader sees</text><text id="u-t2" class="big" x="-88" y="19"></text></g>
+<g id="fxl"></g>
+</svg>
+<div class="bar">
+<button id="rp">Replay</button><button id="pp">Pause</button>
+<input id="tm" type="range" min="0" max="17" step="0.05" value="0" aria-label="Time in this run">
+<output id="tl" for="tm"></output>
+<div class="spd" role="group" aria-label="Speed"><span>Speed</span><button data-x="1" aria-pressed="true">×1</button><button data-x="2" aria-pressed="false">×2</button><button data-x="4" aria-pressed="false">×4</button></div>
+</div>
+</div>
+<div class="story"><p id="nw"><time id="nt"></time><span id="nx" aria-live="polite"></span></p><ol id="pv"></ol></div>
+</div>
+</div></main>
+
+<style>
+footer{border-top:1px solid var(--rule);color:var(--mute)}
+footer h2{font-size:22px;color:var(--ink)}
+footer ul{margin:10px 0 0;padding-left:1.2em;max-width:80ch}
+footer li{margin-top:5px}
+footer p{max-width:80ch;margin:12px 0 0}
+footer a{color:inherit}
+</style>
+<footer class="band"><div class="wrap">
+<h2>What this toy decides for you</h2>
+<ul>
+<li>A lease lasts 4 s. The holder renews it every second and trusts it until 0.5 s before it would end, counted from when it asked.</li>
+<li>Records arrive every 2 s and messages take about 0.3 s, so each dot can be followed. The values follow the formula of <code>load</code>, so T(s) here is T(s) in the lab.</li>
+<li>The look and the write are 0.25 s apart. A new holder starts after the last record that receiver-check accepted; how your workers know where to start is yours to decide, and stage 3 asks for it.</li>
+<li>The toy writes to receiver-untagged under key 0, which is why its reader goes back. The table under receiver-untagged lists its entries, greatest key first, and a reader takes the first. <code>keyOf</code>, one line at the top of the script, chooses the key: change it and the table shows your keys.</li>
+<li>On a 409 the worker gives up its lease.</li>
+</ul>
+<p>In the model none of these numbers exist: expiry is an action the lease service may take at any time, and a pause is only other steps taken between the look and the write. Each slide shows one schedule; TLC checks them all.</p>
+<p>Keys: ← and → change the slide, space plays or pauses, R replays, and 1, 2 and 4 set the speed. Times are the toy's own seconds; at ×1 they pass at half the speed of a wall clock.</p>
+<p>The drawing follows <a href="https://github.com/ongardie/raftscope">RaftScope</a> by Diego Ongaro: processes as circles, time left as a ring, messages as dots in flight, one colour per term. It uses no code of RaftScope. The colours are the Set2 palette of <a href="https://colorbrewer2.org/">ColorBrewer</a> by Cynthia Brewer, which RaftScope uses as well.</p>
+</div></footer>
+
+<script>
+{
+// The toy's parameters, in seconds of simulated time.
+const TTL=4,RENEW=1,MARGIN=.5,POLL=1,GAP=.25,RATE=.5,NET=.25,JIT=.1;
+// The key under which the toy writes to receiver-untagged. Choosing it is stage 2.
+const keyOf=p=>0;
+// The load source: the lab's formula, so T(s) matches the lab.
+const val=s=>s*37%101+1;
+const TT=[0];
+const T=s=>{while(TT.length<=s)TT.push(TT[TT.length-1]+val(TT.length));return TT[s]};
+const fmt=n=>n.toLocaleString('en-US');
+let rnd=Math.random;
+const seed=a=>{rnd=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+const lat=()=>NET+rnd()*JIT;
+
+let S=null;
+const fresh=name=>({name,inc:0,status:'running',belief:null,pc:'acquiring',next:0,pending:null,deferred:[],wake:0,renew:0});
+function say(text,hot){S.story.push({t:S.t,text,hot:!!hot})}
+function fx(o){o.t=S.t;S.fx.push(o)}
+
+function newRun(){
+  seed(7);
+  S={t:0,q:[],n:0,L:{holder:null,token:0,expiry:0,grants:[]},
+    W:{'worker-a':fresh('worker-a'),'worker-b':fresh('worker-b')},
+    rc:{last:null,acc:0,ref:0},ru:{store:new Map(),reg:0},
+    held:new Set(),heldQ:[],story:[],cmds:[],fx:[],hooks:[]};
+  wakeW(S.W['worker-a'],.05);wakeW(S.W['worker-b'],.4);
+}
+
+// Events in time order. An event aimed at a worker waits while it is paused and is lost if it was killed.
+// A message is an event with m: it is drawn in flight between its sending and its arrival.
+function at(t,fn,w,inc,m){
+  const ev={t,n:S.n++,fn,w:w?w.name:null,inc:w?(inc===undefined?w.inc:inc):0,m:m||null};
+  const q=S.q;let lo=0,hi=q.length;
+  while(lo<hi){const k=(lo+hi)>>1;if(q[k].t<=t)lo=k+1;else hi=k}
+  q.splice(lo,0,ev);
+}
+function send(from,to,kind,label,tok,fn,w,inc){const t=S.t+lat();at(t,fn,w,inc,{from,to,kind,label,tok,sent:S.t,arrive:t})}
+function exec(ev){
+  if(ev.w){const w=S.W[ev.w];if(w.inc!==ev.inc||w.status==='killed')return;if(w.status==='paused'){w.deferred.push(ev);return}}
+  ev.fn();
+}
+function advance(to){
+  while(S.q.length&&S.q[0].t<=to){const ev=S.q.shift();if(ev.t>S.t)S.t=ev.t;exec(ev)}
+  if(to>S.t)S.t=to;
+}
+
+// A worker: ask for the lease; while it believes it holds it, look at it, then write the next record.
+function wakeW(w,t){const id=++w.wake;at(t,()=>{if(w.wake===id)step(w)},w)}
+function renewAt(w,t){const id=++w.renew;at(t,()=>{if(w.renew===id)renewTick(w)},w)}
+function toAcquire(w){w.pc='acquiring';w.pending=null;wakeW(w,S.t)}
+function endBelief(w){w.belief=null;w.renew++}
+function hook(on,w){const i=S.hooks.findIndex(h=>h.on===on&&h.w===w.name&&S.t>=h.after);if(i>=0)S.hooks.splice(i,1)[0].fn()}
+
+function step(w){
+  const now=S.t;
+  if(w.pc==='acquiring'){
+    w.pc='asking';const name=w.name,inc=w.inc;
+    send(name,'lease','ask','',0,()=>grant(name,now,inc));
+  }else if(w.pc==='waiting'){
+    if(!w.belief)return toAcquire(w);
+    if(Math.floor(now*RATE+1e-9)<w.next)return wakeW(w,w.next/RATE);
+    if(now<w.belief.until){
+      const p={worker:w.name,inc:w.inc,token:w.belief.token,seq:w.next,value:T(w.next),look:now,sent:null};
+      p.key=keyOf(p);w.pending=p;w.pc='gap';wakeW(w,now+GAP);
+      hook('look',w);
+    }else{
+      endBelief(w);fx({at:w.name,kind:'look',text:'looks: expired by its own clock'});
+      say(`${w.name} looks at its lease. By its own clock the lease has expired, so it writes nothing and asks again.`,1);
+      toAcquire(w);
+    }
+  }else if(w.pc==='gap'){
+    const p=w.pending;p.sent=now;w.pc='writing';
+    if(now-p.look>GAP+.5)say(`${w.name} completes the write it had begun: token ${p.token}, record ${p.seq}. It still believes it holds the lease.`,1);
+    for(const r of['rc','ru'])send(w.name,r,'write',`${p.token}·${p.seq}`,p.token,()=>arrive(r,p));
+  }
+}
+
+// The lease service grants the lease when it is free or expired, always with a greater token.
+function grant(name,sent,inc){
+  const L=S.L,now=S.t;let ok=false;
+  if(!L.holder||now>=L.expiry){
+    const prev=L.grants.length?L.grants[L.grants.length-1].w:null;
+    L.token++;L.holder=name;L.expiry=now+TTL;ok=true;
+    L.grants.push({w:name,token:L.token,from:now,prev});
+    fx({at:'lease',kind:'grant',tok:L.token,text:`token ${L.token} → ${name}`});
+    watch();
+  }
+  const tok=L.token,w=S.W[name];
+  send('lease',name,ok?'grant':'busy',ok?'token '+tok:'no',ok?tok:0,()=>granted(w,ok,tok,sent),w,inc);
+}
+function watch(){const L=S.L,tok=L.token,exp=L.expiry;at(exp,()=>{if(L.token===tok&&L.expiry===exp)expire()})}
+function expire(){
+  const L=S.L,g=L.grants[L.grants.length-1],w=S.W[g.w];
+  fx({at:'lease',kind:'expired',text:`token ${g.token} expired`});
+  if(w.status==='paused'&&w.belief&&w.belief.token===g.token)say(`Token ${g.token} expires at the lease service: ${g.w} has stopped renewing it. Paused, ${g.w} still believes it holds the lease.`,1);
+  else if(w.status==='killed')say(`Token ${g.token} expires at the lease service: ${g.w} was killed and could not renew it.`);
+  else say(`Token ${g.token} expires at the lease service.`);
+}
+function granted(w,ok,tok,sent){
+  if(w.pc!=='asking')return;
+  if(!ok){w.pc='acquiring';return wakeW(w,S.t+POLL)}
+  w.belief={token:tok,until:sent+TTL-MARGIN};
+  const l=S.rc.last;w.next=l?l.seq+1:1;
+  w.pc='waiting';wakeW(w,S.t);renewAt(w,S.t+RENEW);
+  const g=S.L.grants.find(g=>g.token===tok);
+  say(g&&g.prev&&g.prev!==w.name?`Takeover: ${w.name} gets the lease with token ${tok}, greater than any before. It starts at record ${w.next}.`:`${w.name} gets the lease with token ${tok} and starts at record ${w.next}.`);
+}
+function renewTick(w){
+  if(!w.belief)return;
+  const name=w.name,tok=w.belief.token,sent=S.t,inc=w.inc;
+  send(name,'lease','renew','',0,()=>renewed(name,tok,sent,inc));
+  renewAt(w,S.t+RENEW);
+}
+function renewed(name,tok,sent,inc){
+  const L=S.L,now=S.t,ok=L.holder===name&&L.token===tok&&now<L.expiry;
+  if(ok){L.expiry=now+TTL;watch()}
+  const w=S.W[name];
+  send('lease',name,ok?'ok':'lost',ok?'':'no',ok?tok:0,()=>{
+    if(!w.belief||w.belief.token!==tok)return;
+    if(ok){w.belief.until=Math.max(w.belief.until,sent+TTL-MARGIN);return}
+    endBelief(w);
+    say(`${name} tries to renew token ${tok} and is refused: the lease is no longer its own.`);
+    if(w.pc==='waiting')toAcquire(w);
+  },w,inc);
+}
+
+// The receivers. A held write waits for the next release; the fence rule is src/fence.rs.
+function arrive(r,p){
+  if(S.held.has(p.worker)){S.heldQ.push([r,p]);if(r==='rc')say(`The write of record ${p.seq} from ${p.worker} reaches the receivers. They hold it until a release.`);return}
+  decide(r,p);
+}
+function readerOf(st){let k=null;for(const key of st.keys())if(k===null||key>k)k=key;return k===null?null:{key:k,value:st.get(k).value}}
+function decide(r,p){
+  const w=S.W[p.worker];
+  if(r==='rc'){
+    const l=S.rc.last,lt=l?l.token:-1,ls=l?l.seq:-1;
+    const ok=p.token>lt||(p.token===lt&&p.seq>ls);
+    if(ok){S.rc.last={token:p.token,seq:p.seq,value:p.value,writer:p.worker};S.rc.acc++;fx({at:'rc',kind:'ok',tok:p.token})}
+    else{
+      S.rc.ref++;fx({at:'rc',kind:'refused',text:p.token<lt?`409 · token ${p.token} < ${lt}`:`409 · record ${p.seq} again`});
+      say(p.token<lt?`receiver-check refuses record ${p.seq} of ${p.worker} with 409: token ${p.token} is lower than ${lt}, which it has accepted.`:`receiver-check refuses record ${p.seq} of ${p.worker} with 409: under token ${p.token} it has accepted record ${ls} already.`,1);
+    }
+    send('rc',p.worker,ok?'200':'409',ok?'':'409',ok?p.token:0,()=>answered(w,p,ok),w,p.inc);
+  }else{
+    const st=S.ru.store,before=readerOf(st);
+    const after=before&&before.key>p.key?before:{key:p.key,value:p.value};
+    const reg=!!before&&after.value<before.value;
+    st.set(p.key,{value:p.value,token:p.token,seq:p.seq,writer:p.worker,t:S.t,reg});
+    if(reg){
+      S.ru.reg++;fx({at:'ru',kind:'regressed',text:`reader went back: ${fmt(before.value)} → ${fmt(after.value)}`});
+      say(`receiver-untagged cannot refuse. Under key ${p.key} a reader now sees ${fmt(after.value)}, down from ${fmt(before.value)}. Making this write harmless is stage 2.`,1);
+    }else fx({at:'ru',kind:'ok',tok:p.token});
+  }
+}
+function answered(w,p,ok){
+  if(w.pending!==p)return;
+  w.pending=null;
+  if(ok){w.next=p.seq+1;if(!w.belief)return toAcquire(w);w.pc='waiting';return wakeW(w,S.t)}
+  endBelief(w);
+  say(`${w.name} gets 409. It gives up its lease and asks again.`);
+  toAcquire(w);
+}
+
+// The faults of the lab, with the verbs of scripts/lab.sh fault.
+function fault(verb,name){
+  const w=name?S.W[name]:null;
+  S.cmds.push({t:S.t,cmd:`scripts/lab.sh fault ${verb}${name?' '+name:''}`});
+  if(verb==='pause'){
+    w.status='paused';
+    say(w.pc==='gap'?`${name} is paused between its look at the lease and its write. The write of record ${w.pending.seq} under token ${w.pending.token} is begun.`:`${name} is paused ${w.pc==='writing'?'while it waits for an answer':w.pc==='waiting'?'before its next look at the lease':'while it has no lease'}.`,w.pc==='gap');
+  }else if(verb==='resume'){
+    w.status='running';say(`${name} resumes.`);
+    const d=w.deferred.sort((a,b)=>a.t-b.t||a.n-b.n);w.deferred=[];
+    for(const ev of d)exec(ev);
+  }else if(verb==='kill'){
+    const held=S.L.holder===name&&S.t<S.L.expiry;
+    endBelief(w);Object.assign(w,{status:'killed',pc:'dead',pending:null,deferred:[]});w.inc++;
+    say(`${name} is killed.${held?' The lease service keeps its lease until it expires.':''}`);
+  }else if(verb==='restart'){
+    Object.assign(w,{status:'running',belief:null,pc:'acquiring',pending:null,next:0,deferred:[]});wakeW(w,S.t);
+    say(`${name} starts again, with no lease, and asks for one.`);
+  }else if(verb==='hold'){
+    S.held.add(name);say(`Both receivers now hold the writes of ${name} until a release.`);
+  }else if(verb==='release'){
+    S.held.clear();const q=S.heldQ;S.heldQ=[];
+    const n=q.filter(x=>x[0]==='rc').length;
+    say(n?`Release: ${n} held write${n>1?'s are':' is'} decided now.`:'Release: no write was held.');
+    for(const r of['rc','ru'])for(const x of q)if(x[0]===r)decide(r,x[1]);
+  }
+}
+
+// One scenario per slide: a fresh run, faults on a schedule, a start and an end.
+const SLIDES=[
+  {id:'normal',pre:0,end:17,setup(){at(6.6,()=>fault('kill','worker-a'));at(13.4,()=>fault('restart','worker-a'))}},
+  {id:'before',pre:3,end:15,setup(){at(5.2,()=>fault('pause','worker-a'));at(12,()=>fault('resume','worker-a'))}},
+  {id:'between',pre:3,end:16,setup(){S.hooks.push({on:'look',w:'worker-a',after:5.5,fn:()=>fault('pause','worker-a')});at(13,()=>fault('resume','worker-a'))}},
+  {id:'hold',pre:3.5,end:18.5,setup(){at(5.5,()=>fault('hold','worker-a'));at(7,()=>fault('pause','worker-a'));at(15,()=>fault('release'));at(16.5,()=>fault('resume','worker-a'))}}
+];
+function load(i,t){newRun();SLIDES[i].setup();advance(t===undefined?SLIDES[i].pre:t)}
+// ---- The scene, drawn like RaftScope: nodes, rings, and messages as dots in flight ----
+const $=s=>document.querySelector(s);
+const TOK=['#66c2a5','#fc8d62','#8da0cb','#e78ac3','#a6d854','#ffd92f'];
+const tc=k=>TOK[(k-1)%TOK.length];
+const ON='#10223a',KEY={'worker-a':'a','worker-b':'b'};
+const LAYOUT={
+  wide:{vb:'0 0 960 616',lease:[480,92],'worker-a':[190,252],'worker-b':[770,252],rc:[330,424],ru:[630,424],cmd:[24,606]},
+  tall:{vb:'0 0 600 694',lease:[300,96],'worker-a':[118,290],'worker-b':[482,290],rc:[150,462],ru:[450,462],cmd:[16,684]}
+};
+const scene=$('#scene'),tm=$('#tm');
+let P=null,cur=0,playing=false,speed=1,dragging=false,seen=-1;
+
+function layout(){
+  const p=scene.getBoundingClientRect().width<560?LAYOUT.tall:LAYOUT.wide;
+  if(p===P)return;
+  P=p;scene.setAttribute('viewBox',p.vb);
+  for(const n of['lease','worker-a','worker-b','rc','ru'])$('#n-'+n).setAttribute('transform',`translate(${p[n][0]} ${p[n][1]})`);
+  const G=[['worker-a','lease'],['worker-b','lease'],['worker-a','rc'],['worker-a','ru'],['worker-b','rc'],['worker-b','ru']];
+  $('#guides').innerHTML=G.map(([a,b])=>`<line class="guide" x1="${p[a][0]}" y1="${p[a][1]}" x2="${p[b][0]}" y2="${p[b][1]}"/>`).join('');
+}
+// The ring: an arc from twelve o'clock, clockwise, for the fraction of the lease still left.
+function arc(r,f){if(!(f>0))return'';if(f>.999)return`M0,${-r}A${r},${r} 0 1,1 -.01,${-r}`;const a=f*2*Math.PI;return`M0,${-r}A${r},${r} 0 ${f>.5?1:0},1 ${(r*Math.sin(a)).toFixed(2)},${(-r*Math.cos(a)).toFixed(2)}`}
+function setText(id,s,col){const e=$('#'+id);if(e.textContent!==s)e.textContent=s;e.style.fill=col||''}
+
+function render(){
+  const L=S.L,now=S.t,live=L.holder&&now<L.expiry;
+  $('#l-fill').style.fill=live?tc(L.token):'var(--bg)';
+  const la=$('#l-arc');la.setAttribute('d',live?arc(57,(L.expiry-now)/TTL):'');la.style.stroke=live?tc(L.token):'';
+  setText('l-t1',live?`token ${L.token}`:'free',live?ON:'');
+  setText('l-t2',live?L.holder:'',live?ON:'');
+  for(const n of['worker-a','worker-b']){
+    const w=S.W[n],k=KEY[n],b=w.belief,dead=w.status==='killed',paused=w.status==='paused';
+    const f=$('#'+k+'-fill'),a=$('#'+k+'-arc');
+    f.style.fill=dead?'var(--dead)':b?tc(b.token):'var(--bg)';f.style.opacity=paused&&b?.55:1;
+    a.setAttribute('d',b&&!dead?arc(53,(b.until-now)/(TTL-MARGIN)):'');a.style.stroke=b?tc(b.token):'';
+    setText(k+'-t1',dead?'killed':b?`token ${b.token}`:'no lease',b&&!dead?ON:'');
+    $('#'+k+'-pz').style.display=paused?'':'none';
+    const stale=!!b&&!(L.holder===n&&L.token===b.token&&now<L.expiry),p=w.pending;
+    const st=dead?'no process':paused?(stale?`paused · believes token ${b.token}`:'paused'):w.pc==='gap'&&p?`looked · writing record ${p.seq}`:w.pc==='writing'&&p?`writing record ${p.seq}`:w.pc==='waiting'&&b?`waiting for record ${w.next}`:'asking for the lease';
+    const e=$('#'+k+'-st');if(e.textContent!==st)e.textContent=st;e.classList.toggle('hot',paused&&stale);
+  }
+  const l=S.rc.last;
+  $('#c-sw').style.fill=l?tc(l.token):'var(--bg)';
+  setText('c-t2',l?`token ${l.token} · record ${l.seq}`:'nothing yet');
+  const rd=readerOf(S.ru.store);
+  setText('u-t2',rd?fmt(rd.value):'nothing yet');
+
+  let h='';
+  const dot=(x,y,r,col,lab,hot)=>{h+=`<circle class="dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" style="fill:${col}"/>`;if(lab)h+=`<text class="ml${hot?' hot':''}" x="${(x+r+4).toFixed(1)}" y="${(y-r-2).toFixed(1)}">${lab}</text>`};
+  const colOf=m=>m.kind==='409'||m.kind==='lost'?'var(--hot)':m.tok?tc(m.tok):'var(--bg)';
+  for(const ev of S.q){
+    const m=ev.m;if(!m)continue;
+    const f=Math.min(1,Math.max(0,(now-m.sent)/(m.arrive-m.sent))),[x1,y1]=P[m.from],[x2,y2]=P[m.to],bad=m.kind==='409'||m.kind==='lost';
+    dot(x1+(x2-x1)*f,y1+(y2-y1)*f,m.kind==='write'?9:6,colOf(m),m.kind==='write'||bad?m.label:'',bad);
+  }
+  // Answers that reached a paused worker wait at its edge until it resumes.
+  for(const n of['worker-a','worker-b']){
+    const w=S.W[n];if(w.status!=='paused')continue;
+    const[x,y]=P[n];let i=0;
+    for(const ev of w.deferred){const m=ev.m;if(!m)continue;const[sx,sy]=P[m.from],d=Math.hypot(sx-x,sy-y)||1,r=68+i*16,bad=m.kind==='409'||m.kind==='lost';dot(x+(sx-x)/d*r,y+(sy-y)/d*r,6,colOf(m),bad?m.label:'',bad);i++}
+  }
+  let g='';
+  const tx=(x,y,s,cls,anchor)=>{g+=`<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor||'middle'}">${s}</text>`};
+  // Writes held at a receiver wait beside it until the release.
+  const side={rc:-1,ru:1},n={rc:0,ru:0};
+  for(const[r,p]of S.heldQ){const[x,y]=P[r],hx=x+side[r]*(136+n[r]*26);g+=`<circle class="dot" cx="${hx}" cy="${y}" r="9" style="fill:${tc(p.token)}"/>`;tx(hx,y-16,'held','lbl hot');tx(hx,y+28,`${p.token}·${p.seq}`,'ml');n[r]++}
+  for(const e of S.fx){
+    const age=now-e.t;if(age<0)continue;
+    if(e.at==='lease'&&age<3){const[x,y]=P.lease;tx(x+72,y+(e.kind==='grant'?-8:18),e.text,e.kind==='expired'?'lbl hot':'lbl','start')}
+    else if(e.kind==='ok'&&age<.6){const[x,y]=P[e.at];g+=`<rect x="${x-115}" y="${y-40}" width="230" height="80" rx="14" style="fill:none;stroke:${tc(e.tok)};stroke-width:4;opacity:${(1-age/.6).toFixed(2)}"/>`}
+    else if(e.kind==='refused'&&age<4){const[x,y]=P.rc;tx(x,y+62,'✗ '+e.text,'lbl hot')}
+    else if(e.kind==='regressed'&&age<4){const[x,y]=P.ru;tx(x,y+62,'↓ '+e.text,'lbl hot')}
+    else if(e.kind==='look'&&age<3){const[x,y]=P[e.at];tx(x,y-72,e.text,'lbl hot')}
+  }
+  for(const nm of['worker-a','worker-b']){const w=S.W[nm];if(w.status==='paused'&&w.pc==='gap'&&w.pending){const[x,y]=P[nm];tx(x,y-72,`write of record ${w.pending.seq} begun`,'lbl hot')}}
+  if(S.held.size)for(const r of['rc','ru']){const[x,y]=P[r];tx(x,y+62,`holding writes of ${[...S.held].join(', ')}`,'small')}
+  // The entries of receiver-untagged, greatest key first: a reader takes the first.
+  const E=[...S.ru.store].sort((a,b)=>b[0]-a[0]),[ux,uy]=P.ru,x0=ux-148,y0=uy+92,cx=[0,44,108,164,226];
+  ['key','value','token','record','writer'].forEach((s,i)=>tx(x0+cx[i],y0,s,'th','start'));
+  E.slice(0,3).forEach(([k,e],i)=>{
+    const y=y0+22*(i+1),age=now-e.t,cls=i?'tb':'tb b';
+    if(age<.8)g+=`<rect x="${x0-18}" y="${y-16}" width="318" height="21" rx="4" style="fill:${e.reg?'var(--hot)':tc(e.token)};opacity:${(.4*(1-age/.8)).toFixed(2)}"/>`;
+    if(!i)tx(x0-14,y,'▸','tb b','start');
+    tx(x0+cx[0],y,String(k),cls,'start');tx(x0+cx[1],y,fmt(e.value),cls,'start');
+    g+=`<circle class="dot" cx="${x0+cx[2]+6}" cy="${y-5}" r="6" style="fill:${tc(e.token)}"/>`;
+    tx(x0+cx[2]+17,y,String(e.token),cls,'start');tx(x0+cx[3],y,String(e.seq),cls,'start');tx(x0+cx[4],y,e.writer,cls,'start');
+  });
+  if(!E.length)tx(x0,y0+22,'no entry yet','th','start');
+  if(E.length>3)tx(x0,y0+88,`+ ${E.length-3} more key${E.length>4?'s':''}`,'th','start');
+  const c=S.cmds[S.cmds.length-1];if(c&&now-c.t<3.5)tx(P.cmd[0],P.cmd[1],'$ '+c.cmd,'cmd','start');
+  $('#msgs').innerHTML=h;$('#fxl').innerHTML=g;
+}
+
+// ---- Slides, the clock and the story ----
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function ui(force){
+  if(!dragging)tm.value=S.t;
+  $('#tl').textContent=S.t.toFixed(1)+' s';
+  $('#pp').textContent=playing?'Pause':'Play';
+  if(force||S.story.length!==seen){
+    seen=S.story.length;
+    const s=S.story,e=s[s.length-1];
+    $('#nt').textContent=e?e.t.toFixed(1)+' s':'';$('#nx').textContent=e?e.text:'';$('#nw').classList.toggle('hot',!!e&&e.hot);
+    const pv=$('#pv');pv.textContent='';
+    for(const x of s.slice(-3,-1).reverse()){const li=document.createElement('li'),t=document.createElement('time');t.textContent=x.t.toFixed(1)+' s';li.append(t,x.text);if(x.hot)li.className='hot';pv.append(li)}
+  }
+}
+function go(i){
+  cur=(i+SLIDES.length)%SLIDES.length;
+  const sl=SLIDES[cur];
+  load(cur,calm?sl.end:sl.pre);playing=!calm;
+  tm.min=sl.pre;tm.max=sl.end;
+  for(let k=0;k<SLIDES.length;k++){$('#t'+k).setAttribute('aria-selected',String(k===cur));$('#a'+k).hidden=k!==cur}
+  try{history.replaceState(null,'','#'+sl.id)}catch(e){}
+  render();ui(true);
+}
+function seek(t){if(t<S.t-1e-6)load(cur,t);else advance(t)}
+function replay(){load(cur,SLIDES[cur].pre);playing=true;ui(true)}
+function toggle(){if(!playing&&S.t>=SLIDES[cur].end-.01)return replay();playing=!playing;ui()}
+
+for(let k=0;k<SLIDES.length;k++)$('#t'+k).addEventListener('click',()=>go(k));
+$('#pv-s').addEventListener('click',()=>go(cur-1));
+$('#nx-s').addEventListener('click',()=>go(cur+1));
+$('#rp').addEventListener('click',replay);
+$('#pp').addEventListener('click',toggle);
+// At ×1 the toy's clock runs at half the speed of a wall clock; the buttons multiply it.
+const BASE=.5,spd=[...document.querySelectorAll('.spd button')];
+function setSpeed(x){speed=x;for(const b of spd)b.setAttribute('aria-pressed',String(+b.dataset.x===x))}
+for(const b of spd)b.addEventListener('click',()=>setSpeed(+b.dataset.x));
+tm.addEventListener('input',()=>{dragging=true;playing=false;seek(+tm.value);render();ui(true)});
+tm.addEventListener('change',()=>{dragging=false});
+addEventListener('keydown',e=>{
+  const tg=e.target.tagName;if(tg==='INPUT'&&e.key!==' ')return;
+  if(e.key==='ArrowRight'){go(cur+1);e.preventDefault()}
+  else if(e.key==='ArrowLeft'){go(cur-1);e.preventDefault()}
+  else if(e.key===' '&&tg!=='BUTTON'){toggle();e.preventDefault()}
+  else if(e.key==='r'||e.key==='R')replay();
+  else if(e.key==='1'||e.key==='2'||e.key==='4')setSpeed(+e.key);
+});
+addEventListener('hashchange',()=>{const i=SLIDES.findIndex(s=>'#'+s.id===location.hash);if(i>=0&&i!==cur)go(i)});
+
+for(const k of['a','b'])$('#'+k+'-pz').setAttribute('transform','translate(36 -36)');
+layout();
+const ro=new ResizeObserver(()=>{layout();render()});ro.observe(scene);
+let lastTs=0;
+function frame(ts){
+  const dt=lastTs?Math.min(.1,(ts-lastTs)/1000):0;lastTs=ts;
+  if(playing){const end=SLIDES[cur].end;advance(Math.min(end,S.t+dt*BASE*speed));if(S.t>=end-1e-9)playing=false}
+  render();ui();requestAnimationFrame(frame);
+}
+go(Math.max(0,SLIDES.findIndex(s=>'#'+s.id===location.hash)));
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
