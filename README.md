@@ -10,19 +10,19 @@ The defect is this: a worker is paused for longer than its lease lasts, the othe
 
 This repository holds the lab and no part of the solution. There is no `lease` and no worker yet, and the five participant files under `lab/` are empty.
 
-`docs/requirement.md` states the exercise. `docs/worked-example.md` shows on a small problem every item that the exercise asks for. `AGENTS.md` states how work is done here, for you and for your coding agent.
+[`docs/requirement.md`](docs/requirement.md) states the exercise. [`docs/worked-example.md`](docs/worked-example.md) shows on a small problem every item that the exercise asks for. [`AGENTS.md`](AGENTS.md) states how work is done here, for you and for your coding agent.
 
 ## Take part
 
 1. Fork this repository and clone your fork.
 2. Add this repository as a second remote: `git remote add upstream https://github.com/jsulmont/lease-lab.git`. You compare with it, and you merge `upstream/main` if the lab is corrected.
 3. Run the commands of "Start" below, until the dashboard `Lab` shows the given processes.
-4. Read `docs/requirement.md`, then `docs/worked-example.md`, then `AGENTS.md`.
+4. Read [`docs/requirement.md`](docs/requirement.md), then [`docs/worked-example.md`](docs/worked-example.md), then [`AGENTS.md`](AGENTS.md).
 5. Write `docs/questions.md` before the code. Work on a branch of your fork. Its history is part of what you deliver, so do not squash it.
 6. Only stage 1 is required. Keep it passing through every check before you begin stage 2.
 7. Open one pull request from your fork to `main` of this repository. Its template lists what to state.
 
-A pull request runs `.github/workflows/check.yml`: the given files, `scripts/lab.sh check`, `scripts/lab.sh model`, and the lab from a clean clone with its tests and `check-dashboard --strict`. `docs/requirement.md` states what is checked after that.
+A pull request runs `.github/workflows/check.yml`: the given files, `scripts/lab.sh check`, `scripts/lab.sh model`, and the lab from a clean clone with its tests and `check-dashboard --strict`. [`docs/requirement.md`](docs/requirement.md#how-it-is-checked) states what is checked after that.
 
 If the lab itself is defective, open an issue in this repository with the output of `scripts/check-setup.sh` and of `scripts/lab.sh ps`.
 
@@ -56,7 +56,7 @@ Grafana is at http://127.0.0.1:3000 with `admin` / `admin`. The dashboard `Lab` 
 | `scripts/` | `lab.sh`, the checks, the dashboard generator |
 | `var/log/` | The witness files of a running lab; not tracked |
 
-`docs/requirement.md` lists the files that are yours. The others are given and stay unchanged; `given-files.txt` lists them, and `scripts/check-given.sh upstream/main` compares them.
+[`docs/requirement.md`](docs/requirement.md#what-you-build) lists the files that are yours. The others are given and stay unchanged; `given-files.txt` lists them, and `scripts/check-given.sh upstream/main` compares them.
 
 ## The lab is local
 
