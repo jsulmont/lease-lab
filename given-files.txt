@@ -16,6 +16,8 @@ given-files.txt
 docs/requirement.md
 docs/worked-example.md
 docs/lease-slides.html
+docs/index.html
+docs/.nojekyll
 docs/adrs/0000-template.md
 docs/adrs/0001-no-dependency.md
 lab/compose.yaml

@@ -6,7 +6,7 @@ You build a lease service and two workers. A lease is the right to write, grante
 
 The defect is this: a worker is paused for longer than its lease lasts, the other worker takes over, and the first resumes and completes a write. One receiver refuses that write by its fencing token, an integer that grows with each lease. The other receiver cannot refuse, and there the write must do no harm. You show both with a TLA+ model, with tests, and with what the receivers recorded.
 
-[`docs/lease-slides.html`](docs/lease-slides.html) plays four runs as animated slides: a takeover, a pause before the worker checks its lease, a pause between that check and the write, and the lab's hold and release. Open the file in a browser from your clone, because GitHub shows only its source. Its drawing follows [RaftScope](https://github.com/ongardie/raftscope) by Diego Ongaro.
+[The lease slides](https://jsulmont.github.io/lease-lab/lease-slides.html) play four runs of the lab: a takeover, a pause before the worker checks its lease, a pause between that check and the write, and the lab's hold and release. The file is `docs/lease-slides.html`, and it plays from a clone as well. Its drawing follows [RaftScope](https://github.com/ongardie/raftscope) by Diego Ongaro.
 
 This repository holds the lab and no part of the solution. There is no `lease` and no worker yet, and the five participant files under `lab/` are empty.
 
