@@ -77,6 +77,7 @@ These files are yours. `given-files.txt` lists the given files, which stay uncha
 |---|---|
 | `src/bin/<name>.rs`, new modules in `src/`, `src/lib.rs`, `Cargo.toml`, `Cargo.lock` | Your programs and their dependencies. The image holds every binary of the package |
 | `lab/compose.participant.yaml` | Your services; the file holds a form to start from |
+| `lab/dependencies.participant.txt` | The dependencies that your design uses; `scripts/lab.sh up` starts them |
 | `lab/prometheus/participant.yml` | Your scrape targets |
 | `lab/mcp.participant.json` | Your MCP servers, under the names of your services |
 | `lab/grafana/participant-panels.json`, `lab/grafana/dashboards/participant.json` | Your panels, and the dashboard that `scripts/generate-dashboard.py` writes from them |
@@ -143,7 +144,7 @@ The model is the directory `model/<Module>/`. Its `README.md` states what is not
 
 - **The properties are fixed, the design is free.** Each design decision is an ADR in `docs/adrs/`, the choice of a dependency included.
 - **A dependency stores; it does not decide.** Your lease service grants the lease. An advisory lock or a compare-and-set of a database, a broker or a cache is already a lease, so it is not yours. This rule overrides "prefer the smallest change"; it is a constraint of the exercise.
-- **No dependency is a valid choice for stage 1.** `scripts/lab.sh up --with kafka,postgres,nats` starts the ones on offer.
+- **No dependency is a valid choice for stage 1.** `scripts/lab.sh up --with kafka,postgres,nats` starts the ones on offer. Name those that your design uses in `lab/dependencies.participant.txt`. Without `--with`, `scripts/lab.sh up` starts the ones named there, and your delivery is checked that way.
 - **The given files stay unchanged.**
 - **The lease service does not fail.** No fault is injected into it. Otherwise the exercise becomes consensus.
 - **Your processes use the routes of the given processes that this page describes, and no other.**

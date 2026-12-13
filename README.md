@@ -8,7 +8,7 @@ The defect is this: a worker is paused for longer than its lease lasts, the othe
 
 [`docs/lease-slides.html`](docs/lease-slides.html) plays four runs as animated slides: a takeover, a pause before the worker checks its lease, a pause between that check and the write, and the lab's hold and release. Open the file in a browser from your clone, because GitHub shows only its source. Its drawing follows [RaftScope](https://github.com/ongardie/raftscope) by Diego Ongaro.
 
-This repository holds the lab and no part of the solution. There is no `lease` and no worker yet, and the four participant files under `lab/` are empty.
+This repository holds the lab and no part of the solution. There is no `lease` and no worker yet, and the five participant files under `lab/` are empty.
 
 `docs/requirement.md` states the exercise. `docs/worked-example.md` shows on a small problem every item that the exercise asks for. `AGENTS.md` states how work is done here, for you and for your coding agent.
 

@@ -1,0 +1,3 @@
+# The dependencies that your design uses, of kafka, postgres and nats: one name per line.
+# scripts/lab.sh up starts them when it is given no --with, and your delivery is checked that way.
+# No name means no dependency.

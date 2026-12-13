@@ -91,7 +91,7 @@ def free(port):
 taken = [f"{port} ({name})" for port, name in PORTS.items() if not free(port)]
 maybe = [f"{port} ({name})" for port, name in OPTIONAL.items() if not free(port)]
 if maybe:
-    print("note  taken, and needed only with --with: " + ", ".join(maybe))
+    print("note  taken, and needed only with a dependency: " + ", ".join(maybe))
 if taken:
     print("FAIL  taken by another program: " + ", ".join(taken))
     sys.exit(1)

@@ -12,13 +12,16 @@ LAB_IMAGE="lease-lab:local"
 TOOLS_IMAGE="lease-lab-tools:local"
 GRAFANA="http://127.0.0.1:3000"
 FAULT_DIR="$ROOT/var/fault"
+DEPENDENCIES="lab/dependencies.participant.txt"
 
 usage() {
   cat <<'EOF'
 usage: scripts/lab.sh <command> [arguments]
 
 the lab
-  up [--with kafka,postgres,nats]   build the image from the working tree and start the lab
+  up [--with kafka,postgres,nats]   build the image from the working tree and start the lab;
+                                    without --with, the dependencies are those that
+                                    lab/dependencies.participant.txt names
   down                              stop the lab; its data stays
   reset                             stop the lab and delete its data and the witness files
   new-run                           start the given processes and yours again, with empty state
@@ -148,24 +151,30 @@ wait_given() {
 }
 
 cmd_up() {
-  local with="" name profiles=() optional=()
+  local with="" from="" name profiles=() optional=()
 
   while (( $# > 0 )); do
     case "$1" in
       --with)
         (( $# >= 2 )) || die "--with needs a list: kafka,postgres,nats"
         with=$2
+        from="--with"
         shift 2
         ;;
       *) die "unknown option of up: $1" ;;
     esac
   done
+  # A delivery is checked with a plain `up`, so the file must name what the design needs.
+  if [[ -z "$from" && -f "$ROOT/$DEPENDENCIES" ]]; then
+    with="$(sed 's/#.*//' "$ROOT/$DEPENDENCIES")"
+    from="$DEPENDENCIES"
+  fi
   for name in ${with//,/ }; do
     case "$name" in
       kafka) profiles+=(--profile kafka); optional+=(redpanda) ;;
       postgres) profiles+=(--profile postgres); optional+=(postgres) ;;
       nats) profiles+=(--profile nats); optional+=(nats) ;;
-      *) die "unknown dependency: $name (kafka, postgres, nats)" ;;
+      *) die "unknown dependency in $from: $name (kafka, postgres, nats)" ;;
     esac
   done
 
