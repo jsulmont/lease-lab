@@ -98,7 +98,7 @@ They hold in every run, under every schedule of the faults above.
 3. **Values.** Every write that `receiver-check` accepts carries T(s) for its sequence `s`.
 4. **Progress.** In every interval of 30 s in which at least one worker runs unpaused and the lab holds no writes, `receiver-check` accepts a write.
 
-No property says that a worker without a lease does not write; the section on the defect says why none can. The guarantee comes from the receiver: once it has accepted a write under a token, it accepts nothing under a lower token. With property 1, a write of the previous holder that arrives after a takeover is therefore refused.
+No property says that a worker without a lease does not write; the section on the defect says why none can. The guarantee comes from the receiver: once it has accepted a write under a token, it accepts nothing under a lower token. With property 1, a write of the previous holder is therefore refused once the receiver has accepted a write of the new holder. One that arrives before that is still accepted, which is why property 8 lets the new holder repeat a record.
 
 ### Stage 2: the receiver that cannot refuse
 
