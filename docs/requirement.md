@@ -112,7 +112,7 @@ After each record, the holder also publishes the running total to `receiver-unta
 
 8. **No record skipped.** The first sequence that `receiver-check` accepts in a run is 1. The first sequence that it accepts under a new token is the greatest sequence accepted before, or the one after it.
 
-With property 2 this means that every record is accepted once, or twice where a takeover fell on it.
+With property 2 this means that every record is accepted once, and once more for each takeover that fell on it: each new token whose first accepted sequence is that record. One takeover gives two acceptances. More than one takeover can fall on the same record, and then the record is accepted more than twice.
 
 Only stage 1 is required. A later stage includes the earlier ones.
 
